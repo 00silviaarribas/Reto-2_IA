@@ -1,0 +1,402 @@
+html_content = """<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entorno de Auditoría Clínica Co-creativa (Humano vs. IA) - MPGS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: #f4f7f6; font-family: 'Roboto', sans-serif; padding: 40px 20px; color: #2c3e50; display: flex; flex-direction: column; align-items: center; }
+        
+        .container { max-width: 1000px; width: 100%; background: #ffffff; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.06); padding: 40px; }
+        
+        header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #eef2f1; padding-bottom: 20px; }
+        h1 { font-family: 'Montserrat', sans-serif; font-size: 26px; color: #1a5276; font-weight: 700; }
+        p.subtitle { color: #7f8c8d; font-size: 15px; margin-top: 5px; }
+
+        /* BARRA DE PROGRESO */
+        .progress-bar-container { display: flex; justify-content: space-between; margin-bottom: 40px; position: relative; max-width: 800px; margin-left: auto; margin-right: auto; }
+        .progress-bar-container::before { content: ''; position: absolute; top: 15px; left: 0; width: 100%; height: 3px; background: #e0e0e0; z-index: 0; }
+        .progress-line { position: absolute; top: 15px; left: 0; height: 3px; background: #2ecc71; z-index: 0; transition: width 0.4s ease; width: 0%; }
+        .progress-step { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 3px solid #e0e0e0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; z-index: 1; transition: all 0.4s; color: #7f8c8d; }
+        .progress-step.active { border-color: #3498db; background: #3498db; color: #fff; box-shadow: 0 0 10px rgba(52, 152, 219, 0.5); }
+        .progress-step.completed { border-color: #2ecc71; background: #2ecc71; color: #fff; }
+
+        /* PASOS / FASES */
+        .phase-panel { display: none; animation: fadeIn 0.5s ease forwards; }
+        .phase-panel.active { display: block; }
+        
+        h2 { font-family: 'Montserrat', sans-serif; font-size: 20px; color: #2c3e50; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; border-left: 4px solid #1a5276; padding-left: 12px; }
+        h2 i { color: #3498db; }
+
+        /* ESTRUCTURA DE ENTRADA COMPARATIVA (DOBLE COLUMNA) */
+        .workspace-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+        @media (max-width: 768px) { .workspace-grid { grid-template-columns: 1fr; } }
+
+        .meta-question { background: #f8faf9; border-top: 4px solid #3498db; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .meta-question.ia-zone { border-top-color: #9b59b6; background: #faf8fc; }
+        
+        .meta-question label { display: block; font-weight: 500; margin-bottom: 12px; color: #34495e; font-size: 14px; line-height: 1.5; height: 65px; overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 768px) { .meta-question label { height: auto; } }
+        
+        .badge { inline-size: max-content; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; display: inline-block; }
+        .badge.human { background: #e1f5fe; color: #0288d1; }
+        .badge.ai { background: #f3e5f5; color: #7b1fa2; }
+
+        textarea { width: 100%; height: 140px; padding: 12px; border: 1px solid #dcdde1; border-radius: 6px; font-family: 'Roboto', sans-serif; font-size: 14px; resize: none; transition: all 0.3s; line-height: 1.5; background: #ffffff; }
+        textarea:focus { border-color: #3498db; outline: none; box-shadow: 0 0 8px rgba(52, 152, 219, 0.2); }
+        .ia-zone textarea:focus { border-color: #9b59b6; box-shadow: 0 0 8px rgba(155, 89, 182, 0.2); }
+
+        /* CONTENEDOR DE ERRORES Y BUGS */
+        .error-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+        @media (max-width: 768px) { .error-container { grid-template-columns: 1fr; } }
+
+        .error-zone { background: #fff5f5; border: 1px dashed #e74c3c; padding: 20px; border-radius: 8px; }
+        .error-zone.ia-errors { background: #fef9f5; border-color: #e67e22; }
+        
+        .error-zone p { font-weight: 600; color: #c0392b; margin-bottom: 12px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+        .error-zone.ia-errors p { color: #d35400; }
+        
+        .checkbox-item { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; cursor: pointer; font-size: 13.5px; color: #5d6d7e; line-height: 1.4; }
+        .checkbox-item input { margin-top: 3px; transform: scale(1.05); }
+
+        /* ALERTAS INTERACTIVAS */
+        .feedback-alert { background: #fff9e6; border-left: 4px solid #f1c40f; padding: 15px; border-radius: 6px; margin-bottom: 25px; display: none; color: #7e6503; font-size: 14px; line-height: 1.5; animation: fadeIn 0.3s ease; }
+        .feedback-alert strong { color: #b7950b; }
+
+        /* BOTONES */
+        .btn-container { display: flex; justify-content: flex-end; margin-top: 30px; border-top: 1px solid #f2f2f2; padding-top: 20px; }
+        button { background: #2ecc71; color: white; border: none; padding: 12px 28px; font-size: 15px; font-weight: 500; border-radius: 6px; cursor: pointer; transition: background 0.3s; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 6px rgba(46, 204, 113, 0.2); }
+        button:hover { background: #27ae60; }
+        button:active { transform: scale(0.98); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .success-screen { text-align: center; display: none; padding: 40px 0; animation: fadeIn 0.6s ease; }
+        .success-screen i { font-size: 80px; color: #2ecc71; margin-bottom: 20px; text-shadow: 0 4px 10px rgba(46, 204, 113, 0.2); }
+        .success-screen h2 { justify-content: center; font-size: 24px; border: none; padding: 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Entorno Sandbox de Auditoría Clínica: Humano vs. Inteligencia Artificial</h1>
+        <p class="subtitle">Máster en Psicología General Sanitaria (MPGS) | Intervención Psicológica en Adultos</p>
+    </header>
+
+    <div class="progress-bar-container">
+        <div class="progress-line" id="progressLine"></div>
+        <div class="progress-step active" id="p1">1</div>
+        <div class="progress-step" id="p2">2</div>
+        <div class="progress-step" id="p3">3</div>
+        <div class="progress-step" id="p4">4</div>
+        <div class="progress-step" id="p5">5</div>
+        <div class="progress-step" id="p6">6</div>
+    </div>
+
+    <div class="phase-panel active" id="phase1">
+        <h2><i class="fa-solid fa-user-shield"></i> Fase 1: Auto-observación e Impacto Terapéutico</h2>
+        
+        <div class="workspace-grid">
+            <div class="meta-question">
+                <span class="badge human">Humano</span>
+                <label>¿Cómo impacta la narrativa del paciente en tu estructura emocional? Describe tu estrategia técnica interna para asegurar el no juicio y la aceptación incondicional.</label>
+                <textarea id="text1_hum" placeholder="Escribe aquí tu análisis reflexivo obligatorio..."></textarea>
+            </div>
+            <div class="meta-question ia-zone">
+                <span class="badge ai">Inteligencia Artificial</span>
+                <label>Audita la salida de la IA: ¿Su propuesta carece de una dimensión relacional genuina? Evalúa críticamente si plantea una fría "neutralidad artificial" o si simula empatía de manual.</label>
+                <textarea id="text1_ia" placeholder="Analiza y critica la respuesta generada por la IA en esta fase..."></textarea>
+            </div>
+        </div>
+
+        <div class="error-container">
+            <div class="error-zone">
+                <p><i class="fa-solid fa-triangle-exclamation"></i> Sinceridad Humana (Tus "Bugs"):</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="1" id="cb1_h1"> Experimento contratransferencia o simpatía/antipatía marcada que sesga mi escucha.</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="1" id="cb1_h2"> Me cuesta disociar mis esquemas de valores morales de la conducta del paciente.</label>
+            </div>
+            <div class="error-zone ia-errors">
+                <p><i class="fa-solid fa-bug"></i> Bugs Clínicos de la IA Detectados:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="1" id="cb1_i1"> La IA automatiza enunciados de "empatía artificial" superficiales y genéricos.</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="1" id="cb1_i2"> Omite por completo el análisis de la alianza terapéutica y el impacto relacional.</label>
+            </div>
+        </div>
+
+        <div class="feedback-alert" id="alert1">
+            <strong>💡 Recomendación Metacognitiva Integrada:</strong> Los sesgos detectados exigen supervisión. Recuerda que la IA no siente contratransferencia, pero su incapacidad para operar en el plano del vínculo real hace que su propuesta sea técnicamente incompleta. Asegura tu neutralidad y enriquece el diseño antes de avanzar.
+        </div>
+        
+        <div class="btn-container">
+            <button onclick="validateAndNext(1)">Validar y Avanzar a Fase 2 <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div class="phase-panel" id="phase2">
+        <h2><i class="fa-solid fa-diagram-project"></i> Fase 2: Formulación y Evaluación Clínico-Funcional</h2>
+        
+        <div class="workspace-grid">
+            <div class="meta-question">
+                <span class="badge human">Humano</span>
+                <label>Explica el mapa de mantenimiento funcional del malestar del paciente, integrando de forma explícita el significado idiosincrásico que la persona le otorga a su síntoma.</label>
+                <textarea id="text2_hum" placeholder="Escribe tu análisis funcional y variables de mantenimiento..."></textarea>
+            </div>
+            <div class="meta-question ia-zone">
+                <span class="badge ai">Inteligencia Artificial</span>
+                <label>Audita el mapa explicativo de la IA: ¿Ha deconstruido de forma interactiva las variables de mantenimiento o ha realizado un volcado genérico de sintomatología teórica?</label>
+                <textarea id="text2_ia" placeholder="Critica las debilidades del análisis funcional propuesto por la máquina..."></textarea>
+            </div>
+        </div>
+
+        <div class="error-container">
+            <div class="error-zone">
+                <p><i class="fa-solid fa-triangle-exclamation"></i> Alerta Metodológica Humana:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="2" id="cb2_h1"> He tendido a usar manuales diagnósticos de manera rígida antes de comprender la función de la conducta.</label>
+            </div>
+            <div class="error-zone ia-errors">
+                <p><i class="fa-solid fa-bug"></i> Bugs Clínicos de la IA Detectados:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="2" id="cb2_i1"> <strong>Bug de Etiquetación Precoz:</strong> La IA asignó una categoría DSM/CIE directa sin justificar la red de relaciones funcionales.</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="2" id="cb2_i2"> Ignora el significado biográfico que el paciente otorga a su propio sufrimiento (reduccionismo de manual).</label>
+            </div>
+        </div>
+
+        <div class="feedback-alert" id="alert2">
+            <strong>⚠️ Bloqueo por Reduccionismo Teórico:</strong> Las IA fallan crónicamente en el análisis funcional profundo porque operan por probabilidad estadística y no por comprensión idiosincrásica. Si has marcado el error de la IA, reescribe el mapa funcional clínico asegurando que la conducta del paciente quede operativizada de verdad.
+        </div>
+
+        <div class="btn-container">
+            <button onclick="validateAndNext(2)">Validar y Avanzar a Fase 3 <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div class="phase-panel" id="phase3">
+        <h2><i class="fa-solid fa-bullseye"></i> Fase 3: Arquitectura del Cambio (Objetivos SMART)</h2>
+        
+        <div class="workspace-grid">
+            <div class="meta-question">
+                <span class="badge human">Humano</span>
+                <label>Redacta un objetivo operativo específico y a corto plazo enfocado en el paciente. Desglosa detalladamente cómo cumple con cada uno de los parámetros S.M.A.R.T.</label>
+                <textarea id="text3_hum" placeholder="Redacta tu objetivo SMART centrado estrictamente en el paciente..."></textarea>
+            </div>
+            <div class="meta-question ia-zone">
+                <span class="badge ai">Inteligencia Artificial</span>
+                <label>Audita la sintaxis clínica de la IA: Descompón sus objetivos. ¿Son medibles en el comportamiento del paciente o se limitan a metas abstractas, vagas o mal acotadas?</label>
+                <textarea id="text3_ia" placeholder="Audita los criterios S.M.A.R.T. de la propuesta de la IA..."></textarea>
+            </div>
+        </div>
+
+        <div class="error-container">
+            <div class="error-zone">
+                <p><i class="fa-solid fa-triangle-exclamation"></i> Errores de Codificación Humana:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="3" id="cb3_h1"> Redacté algún objetivo difuso o vago ("Que el paciente recupere su bienestar").</label>
+            </div>
+            <div class="error-zone ia-errors">
+                <p><i class="fa-solid fa-bug"></i> Bugs Clínicos de la IA Detectados:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="3" id="cb3_i1"> <strong>Bug de Terapeuta Protagonista:</strong> La IA situó la acción en el psicólogo (ej. "Enseñar al paciente relajación...").</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="3" id="cb3_i2"> Fallo de Temporalidad u Operativización: Los objetivos carecen de métricas o plazos realistas.</label>
+            </div>
+        </div>
+
+        <div class="feedback-alert" id="alert3">
+            <strong>🛑 Error Crítico de Sintaxis Psicoterapéutica:</strong> Si la IA o tú situasteis al terapeuta como el sujeto ejecutor, el algoritmo terapéutico se quiebra. El plan debe codificar de forma unívoca el cambio cognitivo-conductual que ejecutará *el paciente*. Modifica las respuestas antes de pasar a la selección de técnicas.
+        </div>
+
+        <div class="btn-container">
+            <button onclick="validateAndNext(3)">Validar y Avanzar a Fase 4 <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div class="phase-panel" id="phase4">
+        <h2><i class="fa-solid fa-kit-medical"></i> Fase 4: Selección de Técnicas Basadas en la Evidencia</h2>
+        
+        <div class="workspace-grid">
+            <div class="meta-question">
+                <span class="badge human">Humano</span>
+                <label>Defiende tus técnicas mediante guías empíricas validadas (APA/NICE). Demuestra la rigidez de tu "Cadena Lógica Irrompible" (Síntoma Nuclear → Objetivo → Técnica).</label>
+                <textarea id="text4_hum" placeholder="Justifica científicamente el acoplamiento de tus técnicas empíricas..."></textarea>
+            </div>
+            <div class="meta-question ia-zone">
+                <span class="badge ai">Inteligencia Artificial</span>
+                <label>Audita el soporte empírico de la IA: ¿Ha enumerado técnicas por mera asociación de palabras de moda o justifica con precisión el mecanismo de cambio para este caso?</label>
+                <textarea id="text4_ia" placeholder="Examina si las técnicas de la IA son generalistas o sufren de alucinación..."></textarea>
+            </div>
+        </div>
+
+        <div class="error-container">
+            <div class="error-zone">
+                <p><i class="fa-solid fa-triangle-exclamation"></i> Sesgo de Familiaridad Humano:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="4" id="cb4_h1"> Tiendo a seleccionar técnicas solo porque las conozco bien, sin consultar guías clínicas oficiales.</label>
+            </div>
+            <div class="error-zone ia-errors">
+                <p><i class="fa-solid fa-bug"></i> Bugs Clínicos de la IA Detectados:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="4" id="cb4_i1"> <strong>Ruptura de la Cadena Lógica:</strong> La IA propone técnicas genéricas que no atacan el mecanismo nuclear de mantenimiento.</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="4" id="cb4_i2"> Alucinación o falta de rigor empírico en la citación de soportes científicos o guías institucionales.</label>
+            </div>
+        </div>
+
+        <div class="feedback-alert" id="alert4">
+            <strong>📋 Ajuste Empírico Obligatorio:</strong> Las IA sufren frecuentemente de sesgos de selección o alucinación de datos. Cruza su propuesta con los repositorios reales de la División 12 de la APA o las guías NICE. Valida la conexión causal síntoma-técnica antes de diseñar la monitorización.
+        </div>
+
+        <div class="btn-container">
+            <button onclick="validateAndNext(4)">Validar y Avanzar a Fase 5 <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div class="phase-panel" id="phase5">
+        <h2><i class="fa-solid fa-sliders"></i> Fase 5: Aplicación, Monitorización y Flexibilidad</h2>
+        
+        <div class="workspace-grid">
+            <div class="meta-question">
+                <span class="badge human">Humano</span>
+                <label>Describe tu protocolo de monitorización sesión a sesión. Define cómo aplicarías la lógica condicional (IF/THEN) si los autorregistros simulados mostraran estancamiento.</label>
+                <textarea id="text5_hum" placeholder="Establece tus criterios de evaluación continua y bucles condicionales..."></textarea>
+            </div>
+            <div class="meta-question ia-zone">
+                <span class="badge ai">Inteligencia Artificial</span>
+                <label>Audita la rigidez del plan de la IA: ¿Su propuesta de seguimiento es puramente lineal y de manual estático, o es capaz de simular reevaluaciones basadas en datos?</label>
+                <textarea id="text5_ia" placeholder="Analiza críticamente si la IA sabe gestionar el estancamiento clínico..."></textarea>
+            </div>
+        </div>
+
+        <div class="error-container">
+            <div class="error-zone">
+                <p><i class="fa-solid fa-triangle-exclamation"></i> Sesgo Automático Humano:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="5" id="cb5_h1"> Ante la falta de avance, tiendo a pensar que el paciente muestra 'resistencia' o falta de motivación.</label>
+            </div>
+            <div class="error-zone ia-errors">
+                <p><i class="fa-solid fa-bug"></i> Bugs Clínicos de la IA Detectados:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="5" id="cb5_i1"> <strong>Rigidez Psicoterapéutica:</strong> La IA propone seguir el protocolo de forma inflexible sin importar el estancamiento empírico.</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="5" id="cb5_i2"> Atribuye el fallo terapéutico de forma lineal a factores externos, eludiendo la reformulación algorítmica.</label>
+            </div>
+        </div>
+
+        <div class="feedback-alert" id="alert5">
+            <strong>📈 Flexibilidad y Rigor Metacognitivo:</strong> El estancamiento suele delatar un error de sintaxis en el diseño original del plan o cambios en las variables del caso. Recuerda la regla del sistema: si los datos de la sesión 8 no acompañan, el error está en el código de nuestra hipótesis, nunca en la culpabilización del paciente.
+        </div>
+
+        <div class="btn-container">
+            <button onclick="validateAndNext(5)">Validar y Avanzar a Fase 6 <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div class="phase-panel" id="phase6">
+        <h2><i class="fa-solid fa-graduation-cap"></i> Fase 6: Cierre del Sistema y Protocolo de Desconexión</h2>
+        
+        <div class="workspace-grid">
+            <div class="meta-question">
+                <span class="badge human">Humano</span>
+                <label>Diseña el plan de destete progresivo, el espaciamiento terapéutico y detalla el "mapeo de miedos" bilaterales (miedos del paciente y tus propios sesgos de omnipotencia/impostor).</label>
+                <textarea id="text6_hum" placeholder="Detalla el protocolo de alta, prevención de recaídas y miedos del terapeuta..."></textarea>
+            </div>
+            <div class="meta-question ia-zone">
+                <span class="badge ai">Inteligencia Artificial</span>
+                <label>Audita el cierre propuesto por la IA: ¿Plantea un protocolo deshumanizado y abstracto o integra indicadores de dependencia y recaídas estratégicas con realismo clínico?</label>
+                <textarea id="text6_ia" placeholder="Evalúa el protocolo de alta automatizado por la máquina..."></textarea>
+            </div>
+        </div>
+
+        <div class="error-container">
+            <div class="error-zone">
+                <p><i class="fa-solid fa-triangle-exclamation"></i> Ansiedad de Separación Humana:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="6" id="cb6_h1"> Siento inseguridad/miedo a cerrar el caso por temor a la recaída (Sesgo de Omnipotencia o Impostor).</label>
+            </div>
+            <div class="error-zone ia-errors">
+                <p><i class="fa-solid fa-bug"></i> Bugs Clínicos de la IA Detectados:</p>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="6" id="cb6_i1"> La IA despacha el alta de forma abrupta o puramente administrativa, obviando los fenómenos del apego clínico.</label>
+                <label class="checkbox-item"><input type="checkbox" class="err-cb" data-phase="6" id="cb6_i2"> Omite por completo el análisis del síndrome del impostor o las variables emocionales bilaterales del alta.</label>
+            </div>
+        </div>
+
+        <div class="feedback-alert" id="alert6">
+            <strong>🎓 Cierre Clínico Sanitario Consolidado:</strong> El alta terapéutica es la graduación del paciente. Las herramientas de IA ofrecen plantillas frías para esta fase. El verdadero psicólogo sanitario normaliza los miedos bilaterales y planifica una desconexión segura que devuelva la autonomía radical a la persona.
+        </div>
+
+        <div class="btn-container">
+            <button onclick="validateAndFinalize()">Finalizar Auditoría Humano-IA <i class="fa-solid fa-check-double"></i></button>
+        </div>
+    </div>
+
+    <div class="success-screen" id="successScreen">
+        <i class="fa-solid fa-circle-check"></i>
+        <h2>Auditoría y Deconstrucción de Caso Completada con Éxito</h2>
+        <p style="font-size: 16px; color: #5d6d7e; margin-top: 15px; line-height: 1.6; max-width: 750px; margin-left: auto; margin-right: auto;">
+            Felicidades. Has completado la interacción co-creativa y la supervisión del plan terapéutico. Al contrastar tu razonamiento clínico humano con los patrones predictivos de la Inteligencia Artificial, has ejecutado con rigor los procesos metacognitivos de depuración de errores ("debugging clínico"). 
+        </p>
+        <p style="font-weight: 500; margin-top: 15px; color: #1a5276; font-size: 14px;">
+            <i class="fa-solid fa-download"></i> Copia las respuestas validadas de ambos bloques y súbelas a la plataforma junto a tu Informe de Auditoría final.
+        </p>
+    </div>
+</div>
+
+<script>
+    // Manejo de alertas condicionales automáticas basadas en la selección de checkboxes
+    document.querySelectorAll('.err-cb').forEach(cb => {
+        cb.addEventListener('change', function() {
+            const phase = this.getAttribute('data-phase');
+            const alertBox = document.getElementById('alert' + phase);
+            const anyChecked = document.querySelectorAll(`.err-cb[data-phase="${phase}"]:checked`).length > 0;
+            alertBox.style.display = anyChecked ? 'block' : 'none';
+        });
+    });
+
+    // Función de validación de compuertas lógicas (gatekeeping) por fase
+    function validateAndNext(currentPhase) {
+        const textHuman = document.getElementById('text' + currentPhase + '_hum').value.trim();
+        const textAI = document.getElementById('text' + currentPhase + '_ia').value.trim();
+        
+        if (textHuman.length < 15 || textAI.length < 15) {
+            alert('❌ Reflexión insuficiente en el entorno sandbox.\\n\\nDebes completar OBLIGATORIAMENTE tanto tu propuesta (Bloque Humano) como tu auditoría de la máquina (Bloque IA), con un mínimo de 15 caracteres en cada campo para superar la compuerta lógica.');
+            return;
+        }
+
+        // Marcar la fase actual como completada
+        document.getElementById('p' + currentPhase).classList.remove('active');
+        document.getElementById('p' + currentPhase).classList.add('completed');
+        
+        const nextPhase = currentPhase + 1;
+        document.getElementById('p' + nextPhase).classList.add('active');
+        
+        // Actualizar barra de progreso lineal
+        const progressPercent = ((currentPhase) / 5) * 85; 
+        document.getElementById('progressLine').style.width = progressPercent + '%';
+
+        // Cambiar panel visual con animación
+        document.getElementById('phase' + currentPhase).classList.remove('active');
+        document.getElementById('phase' + nextPhase).classList.add('active');
+        window.scrollTo(0, 0);
+    }
+
+    // Cierre definitivo del sistema interactivo
+    function validateAndFinalize() {
+        const textHuman = document.getElementById('text6_hum').value.trim();
+        const textAI = document.getElementById('text6_ia').value.trim();
+        
+        if (textHuman.length < 15 || textAI.length < 15) {
+            alert('❌ Por favor, rellena los análisis técnicos correspondientes al protocolo de alta de ambas dimensiones antes de cerrar el sistema.');
+            return;
+        }
+        
+        document.getElementById('p6').classList.remove('active');
+        document.getElementById('p6').classList.add('completed');
+        document.getElementById('progressLine').style.width = '100%';
+        
+        document.getElementById('phase6').classList.remove('active');
+        document.getElementById('successScreen').style.display = 'block';
+        window.scrollTo(0, 0);
+    }
+</script>
+
+</body>
+</html>
+"""
+
+with open("index_v2.html", "w", encoding="utf-8") as file:
+    file.write(html_content)
+
+print("File generated successfully: index_v2.html")
